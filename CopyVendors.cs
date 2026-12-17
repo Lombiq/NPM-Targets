@@ -1,5 +1,6 @@
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
+using System;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
@@ -13,16 +14,19 @@ public class CopyVendors : Task
     /// Gets or sets the path of the .NET project.
     /// </summary>
     [Required]
-    public string ProjectPath { get; set; }
+    public string? ProjectPath { get; set; }
 
     /// <summary>
     /// Gets or sets the name of the project file, located in <see cref="ProjectPath"/>.
     /// </summary>
     [Required]
-    public string ProjectFileName { get; set; }
+    public string? ProjectFileName { get; set; }
 
     public override bool Execute()
     {
+        if (string.IsNullOrEmpty(ProjectPath)) throw new InvalidOperationException($"Missing property {nameof(ProjectPath)}.");
+        if (string.IsNullOrEmpty(ProjectFileName)) throw new InvalidOperationException($"Missing property {nameof(ProjectFileName)}.");
+
         var document = XDocument.Load(Path.Combine(ProjectPath, ProjectFileName));
         var targetBase = Path.Combine(ProjectPath, "wwwroot", "vendors");
 
@@ -30,7 +34,7 @@ public class CopyVendors : Task
 
         foreach (var vendor in document.Root.XPathSelectElements("//ItemGroup/Vendor"))
         {
-            FindVendor(ProjectPath, targetBase, vendor);
+            FindVendor(ProjectPath!, targetBase, vendor);
         }
 
         return true;
@@ -42,7 +46,7 @@ public class CopyVendors : Task
         var name = Path.GetFileName(path);
         var target = Path.Combine(
             targetBase,
-            vendor.XPathSelectElement("./CopyTo")?.Value?.Trim() is { Length: > 0 } copyTo ? copyTo : name);
+            vendor.XPathSelectElement("./CopyTo")?.Value.Trim() is { Length: > 0 } copyTo ? copyTo : name);
 
         if (!Directory.Exists(path))
         {
